@@ -433,6 +433,58 @@ fn test_v4a_noop_diff() {
 }
 
 #[test]
+fn test_v4a_blank_line_changes() {
+    let cases = [
+        ("delete", "\n", "", "before\n\nafter", 2..3, "before\nafter"),
+        ("insert", "", "\n", "before\nafter", 2..2, "before\n\nafter"),
+        (
+            "remove one of two blank lines",
+            "\n\n",
+            "\n",
+            "before\n\n\nafter",
+            2..4,
+            "before\n\nafter",
+        ),
+    ];
+    for (name, old, new, content, expected_range, expected_content) in cases {
+        let hunks = [V4AHunk {
+            change_context: vec![],
+            pre_context: "before".to_string(),
+            old: old.to_string(),
+            new: new.to_string(),
+            post_context: "after".to_string(),
+        }];
+        let diff = fuzzy_match_v4a_diffs("test.txt", &hunks, None, content);
+        assert_eq!(deltas(&diff).len(), 1, "{name}");
+        assert!(!diff.warrants_failure(), "{name}");
+        let delta = &deltas(&diff)[0];
+        assert_eq!(delta.replacement_line_range, expected_range, "{name}");
+        assert_eq!(delta.insertion, new, "{name}");
+
+        let mut result: Vec<_> = content.lines().collect();
+        result.splice(
+            delta.replacement_line_range.start - 1..delta.replacement_line_range.end - 1,
+            delta.insertion.lines(),
+        );
+        assert_eq!(result.join("\n"), expected_content, "{name}");
+    }
+}
+
+#[test]
+fn test_v4a_replacement_with_same_blank_line_count_is_noop() {
+    let hunks = [V4AHunk {
+        change_context: vec![],
+        pre_context: "before".to_string(),
+        old: "\n".to_string(),
+        new: "\r\n".to_string(),
+        post_context: "after".to_string(),
+    }];
+    let diff = fuzzy_match_v4a_diffs("test.txt", &hunks, None, "before\n\nafter");
+    assert_eq!(deltas(&diff).len(), 0);
+    assert_eq!(diff.failures.unwrap().noop_deltas, 1);
+}
+
+#[test]
 fn test_v4a_empty_context() {
     // Test with no pre or post context
     let hunks = vec![V4AHunk {
