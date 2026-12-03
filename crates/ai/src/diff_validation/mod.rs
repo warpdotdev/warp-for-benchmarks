@@ -409,8 +409,8 @@ pub fn fuzzy_match_v4a_diffs(
         match match_range {
             Some(range) => {
                 // Check if the replacement is identical to what's already there
-                let matched_content = file_lines[range.start - 1..range.end - 1].join("\n");
-                if diff.new == matched_content {
+                let matched_lines = &file_lines[range.start - 1..range.end - 1];
+                if diff.new.lines().eq(matched_lines.iter().copied()) {
                     log::info!(
                         "Ignoring V4A diff where new content is identical to matched file content"
                     );
