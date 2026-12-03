@@ -457,6 +457,51 @@ fn test_v4a_empty_context() {
 }
 
 #[test]
+fn test_v4a_inserts_a_blank_line_between_context_lines() {
+    let hunk = V4AHunk {
+        change_context: vec![],
+        pre_context: "before".to_string(),
+        old: String::new(),
+        new: "\n".to_string(),
+        post_context: "after".to_string(),
+    };
+
+    let diff = fuzzy_match_v4a_diffs("file.txt", &[hunk], None, "before\nafter\n");
+
+    assert_eq!(
+        deltas(&diff),
+        &[DiffDelta {
+            replacement_line_range: 2..2,
+            insertion: "\n".to_string(),
+        }]
+    );
+}
+
+#[test]
+fn test_v4a_removes_a_blank_line_with_or_without_following_context() {
+    for (file_content, post_context) in [("before\n\nafter\n", "after"), ("before\n\n", "")] {
+        let hunk = V4AHunk {
+            change_context: vec![],
+            pre_context: "before".to_string(),
+            old: "\n".to_string(),
+            new: String::new(),
+            post_context: post_context.to_string(),
+        };
+
+        let diff = fuzzy_match_v4a_diffs("file.txt", &[hunk], None, file_content);
+
+        assert_eq!(
+            deltas(&diff),
+            &[DiffDelta {
+                replacement_line_range: 2..3,
+                insertion: String::new(),
+            }],
+            "post-context: {post_context:?}"
+        );
+    }
+}
+
+#[test]
 fn test_v4a_multiline_old_content() {
     let hunks = vec![V4AHunk {
         change_context: vec![],

@@ -409,8 +409,8 @@ pub fn fuzzy_match_v4a_diffs(
         match match_range {
             Some(range) => {
                 // Check if the replacement is identical to what's already there
-                let matched_content = file_lines[range.start - 1..range.end - 1].join("\n");
-                if diff.new == matched_content {
+                let matched_lines = &file_lines[range.start - 1..range.end - 1];
+                if diff.new.lines().eq(matched_lines.iter().copied()) {
                     log::info!(
                         "Ignoring V4A diff where new content is identical to matched file content"
                     );
@@ -1184,13 +1184,17 @@ fn find_v4a_match(edit: &V4AHunk, file_lines: &[&str]) -> Option<Range<usize>> {
     }
 
     // Combine all three sections into a single search text for the scorers
-    let combined_search = [
+    let pattern_lines = [
         pre_context_lines.as_slice(),
         old_lines.as_slice(),
         post_context_lines.as_slice(),
     ]
-    .concat()
-    .join("\n");
+    .concat();
+    let mut combined_search = pattern_lines.join("\n");
+    // The scorers split on line endings, so a final empty line needs a terminator.
+    if pattern_lines.last() == Some(&"") {
+        combined_search.push('\n');
+    }
 
     // Try exact match first
     if let Some(range) = match_diff(
