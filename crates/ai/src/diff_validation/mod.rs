@@ -408,9 +408,17 @@ pub fn fuzzy_match_v4a_diffs(
 
         match match_range {
             Some(range) => {
+                let matched_lines = &file_lines[range.start - 1..range.end - 1];
+                // Fuzzy context must not turn a blank-line deletion into a code deletion.
+                if diff.old == "\n"
+                    && diff.new.is_empty()
+                    && matched_lines.iter().any(|line| !line.trim().is_empty())
+                {
+                    failures.fuzzy_match_failures += 1;
+                    continue;
+                }
                 // Check if the replacement is identical to what's already there
-                let matched_content = file_lines[range.start - 1..range.end - 1].join("\n");
-                if diff.new == matched_content {
+                if diff.new.lines().eq(matched_lines.iter().copied()) {
                     log::info!(
                         "Ignoring V4A diff where new content is identical to matched file content"
                     );
@@ -1184,13 +1192,17 @@ fn find_v4a_match(edit: &V4AHunk, file_lines: &[&str]) -> Option<Range<usize>> {
     }
 
     // Combine all three sections into a single search text for the scorers
-    let combined_search = [
+    let mut combined_search = [
         pre_context_lines.as_slice(),
         old_lines.as_slice(),
         post_context_lines.as_slice(),
     ]
     .concat()
     .join("\n");
+    // A final newline normally terminates a line rather than adding an empty one.
+    if combined_search.ends_with('\n') {
+        combined_search.push('\n');
+    }
 
     // Try exact match first
     if let Some(range) = match_diff(

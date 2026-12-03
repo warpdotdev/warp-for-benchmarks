@@ -329,6 +329,47 @@ fn test_v4a_exact_match() {
 }
 
 #[test]
+fn test_v4a_remove_single_blank_line_after_context() {
+    let hunk = V4AHunk {
+        change_context: vec![],
+        pre_context: "before".into(),
+        old: "\n".into(),
+        new: String::new(),
+        post_context: String::new(),
+    };
+    let diff = fuzzy_match_v4a_diffs("test.rs", &[hunk], None, "before\n\nbefore\n");
+
+    assert_eq!(
+        deltas(&diff),
+        &[DiffDelta {
+            replacement_line_range: 2..3,
+            insertion: String::new(),
+        }]
+    );
+    assert!(!diff.warrants_failure());
+}
+
+#[test]
+fn test_v4a_remove_single_blank_line_does_not_consume_nonblank_line() {
+    let hunk = V4AHunk {
+        change_context: vec![],
+        pre_context: "a sufficiently long matching context line".into(),
+        old: "\n".into(),
+        new: String::new(),
+        post_context: String::new(),
+    };
+    let diff = fuzzy_match_v4a_diffs(
+        "test.rs",
+        &[hunk],
+        None,
+        "a sufficiently long matching context line\nx\n",
+    );
+
+    assert!(deltas(&diff).is_empty());
+    assert!(diff.warrants_failure());
+}
+
+#[test]
 fn test_v4a_with_change_context() {
     let hunks = vec![V4AHunk {
         change_context: vec!["impl MyStruct {".to_string()],
